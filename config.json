@@ -1,0 +1,34 @@
+{
+  "siem": {
+    "base_url": "https://mp-core.example",
+    "verify_ssl": true,
+    "ca_bundle": null,
+    "request_timeout": 30,
+    "incident_search_hours": 1,
+    "events_search_days": 30
+  },
+  "output": {
+    "timezone_offset": 3,
+    "datetime_format": "%d.%m.%Y %H:%M:%S",
+    "include_fields": true,
+    "include_events": false,
+    "include_events_text": true,
+    "indent": 2
+  },
+  "fields": [
+    "src.ip",
+    "dst.ip",
+    "src.port",
+    "dst.port",
+    "src.hostname",
+    "dst.hostname",
+    "protocol",
+    "protocol.layer7",
+    "event_src.hostname",
+    "object.name",
+    "nad.flow_url",
+    "time",
+    "action",
+    "status"
+  ]
+}
