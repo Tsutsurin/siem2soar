@@ -6,13 +6,11 @@ import os
 import re
 import sys
 
-from dotenv import load_dotenv
-
 from .client import SIEMClient
-from .config import load_config
+from .config import load_config, load_token
 from .parser import ALLOWED_FIELDS, process_incident
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 
 def parse_args():
@@ -49,7 +47,6 @@ def main():
         for field in config["fields"]:
             if field not in ALLOWED_FIELDS:
                 raise ValueError("Unsupported output field: {}".format(field))
-        load_dotenv(os.path.join(os.path.dirname(config_path), ".env"), override=False)
         if not number and args.interactive:
             sys.stderr.write("Incident number: ")
             sys.stderr.flush()
@@ -61,7 +58,7 @@ def main():
         days = args.days if args.days is not None else config["siem"]["events_search_days"]
         if hours <= 0 or days <= 0:
             raise ValueError("--hours and --days must be positive")
-        token = os.environ.get("SIEM_API_TOKEN", "").strip()
+        token = load_token(os.path.join(os.path.dirname(config_path), ".env"))
         if not token and args.interactive:
             sys.stderr.write("API Token: ")
             sys.stderr.flush()
@@ -71,8 +68,6 @@ def main():
         if args.include_events:
             config["output"]["include_events"] = True
         if not config["siem"]["verify_ssl"]:
-            import urllib3
-            urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
             logger.warning("TLS certificate verification is disabled")
         client = SIEMClient(config["siem"], token, logger)
         result = process_incident(client, number, hours, days, config, logger)
