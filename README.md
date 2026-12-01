@@ -6,11 +6,9 @@ Given an incident number `INC-...`, resolves its UUID via SIEM API, retrieves as
 
 ## Installation
 
-```bash
-python -m pip install -r requirements.txt
-```
+Python 3.6.8 or newer with standard-library SSL support is required. No third-party packages, pip installation or internet access for dependency installation are needed.
 
-Copy `.env.example` to `.env`, set `SIEM_API_TOKEN`, and update `siem.base_url` in `config.json`.
+Copy `.env.example` to `.env`, set `SIEM_API_TOKEN` (a literal value, optionally quoted; no variable expansion), and update `siem.base_url` in `config.json`.
 
 For production, keep `verify_ssl: true`, optionally specifying `ca_bundle` for a corporate CA. Temporarily setting `verify_ssl: false` is only for approved tests.
 
@@ -38,6 +36,6 @@ UTC timestamps ending with `Z` are converted to the configured timezone offset (
 - POST `/api/v2/incidents/` resolves incident number to UUID.
 - POST `/api/events/v2/events/?incidentId=<uuid>` retrieves events.
 
-**Known limitations:** Event pagination/total-count behavior has not been validated on large incidents. Compare `events_received` with SIEM UI. The availability of `object.name` must be confirmed on data where it is populated. Unsupported timestamp formats are returned unchanged. No automatic HTTP retries.
+**Known limitations:** Event pagination/total-count behavior has not been validated on large incidents. Compare `events_received` with SIEM UI. The availability of `object.name` must be confirmed on data where it is populated. Unsupported timestamp formats are returned unchanged. No automatic HTTP retries or redirect following.
 
 Never commit real `.env`, incident exports, infrastructure addresses, or access tokens.
