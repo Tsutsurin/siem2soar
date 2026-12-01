@@ -1,7 +1,11 @@
 import time
 from datetime import datetime, timedelta, timezone
 
-import requests
+import json
+import ssl
+from urllib.request import Request, build_opener, HTTPSHandler, HTTPRedirectHandler
+from urllib.parse import urlencode
+from urllib.error import HTTPError, URLError
 
 from .config import get_ssl_verify
 
@@ -14,40 +18,58 @@ EVENT_FIELDS = [
 ]
 
 
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 class SIEMClient(object):
     def __init__(self, siem, token, logger):
         self.base_url = siem["base_url"].rstrip("/")
         self.timeout = siem["request_timeout"]
         self.logger = logger
-        self.session = requests.Session()
-        self.session.verify = get_ssl_verify(siem)
-        self.session.headers.update({
+        verify = get_ssl_verify(siem)
+        if verify is False:
+            context = ssl._create_unverified_context()
+        else:
+            context = ssl.create_default_context()
+            if isinstance(verify, str):
+                context.load_verify_locations(cafile=verify)
+        self.opener = build_opener(HTTPSHandler(context=context), NoRedirect())
+        self.headers = {
             "Authorization": "Bearer " + token,
             "Accept": "application/json",
             "Content-Type": "application/json"
-        })
+        }
 
     def close(self):
-        self.session.close()
+        self.opener.close()
 
     def post(self, endpoint, payload, params=None):
         started = time.perf_counter()
-        response = self.session.post(
-            self.base_url + endpoint,
-            params=params,
-            json=payload,
-            timeout=self.timeout,
-            allow_redirects=False
-        )
-        self.logger.debug("POST %s HTTP %s %.3fs", endpoint, response.status_code,
-                          time.perf_counter() - started)
-        if response.status_code != 200:
-            raise RuntimeError("SIEM API HTTP {}: {}".format(
-                response.status_code, response.text[:500]))
+        url = self.base_url + endpoint
+        if params:
+            url += "?" + urlencode(params)
+        request = Request(url, data=json.dumps(payload).encode("utf-8"),
+                          headers=self.headers, method="POST")
         try:
-            result = response.json()
-        except ValueError:
-            raise RuntimeError("SIEM returned non-JSON response")
+            with self.opener.open(request, timeout=self.timeout) as response:
+                status = response.getcode()
+                body = response.read()
+        except HTTPError as error:
+            status = error.code
+            error.close()
+            raise RuntimeError("SIEM API HTTP {}".format(status)) from None
+        except URLError as error:
+            raise RuntimeError("SIEM connection error: {}".format(error.reason)) from None
+        self.logger.debug("POST %s HTTP %s %.3fs", endpoint, status,
+                          time.perf_counter() - started)
+        if status != 200:
+            raise RuntimeError("SIEM API HTTP {}".format(status))
+        try:
+            result = json.loads(body.decode("utf-8-sig"))
+        except (ValueError, UnicodeError):
+            raise RuntimeError("SIEM returned invalid JSON") from None
         if not isinstance(result, dict):
             raise RuntimeError("Unexpected SIEM response format")
         if result.get("errors"):
