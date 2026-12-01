@@ -41,3 +41,24 @@ def get_ssl_verify(siem):
     if siem["verify_ssl"] and siem.get("ca_bundle"):
         return os.path.expanduser(siem["ca_bundle"])
     return siem["verify_ssl"]
+
+
+def load_token(path):
+    token = os.environ.get("SIEM_API_TOKEN", "").strip()
+    if token:
+        return token
+    try:
+        with open(path, "r", encoding="utf-8-sig") as stream:
+            for line in stream:
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                key, sep, value = line.partition("=")
+                if sep and key.strip() == "SIEM_API_TOKEN":
+                    value = value.strip()
+                    if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+                        value = value[1:-1]
+                    return value.strip()
+    except FileNotFoundError:
+        pass
+    return ""
