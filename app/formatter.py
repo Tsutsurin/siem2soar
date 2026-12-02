@@ -49,3 +49,37 @@ def event_text(event):
 
 def events_text(events):
     return "\n\n".join(event_text(event) for event in events)
+
+
+def soar_text(result):
+    """Render scalar metadata and multiline blocks for SOAR regex extraction."""
+    lines = []
+
+    def block(name, values):
+        begin = "[{}_BEGIN]".format(name)
+        end = "[{}_END]".format(name)
+        lines.append(begin)
+        for value in values:
+            if value is None:
+                continue
+            for line in str(value).splitlines():
+                # Prevent data from impersonating a block delimiter.
+                if line.startswith("[") and line.endswith(("_BEGIN]", "_END]")):
+                    line = " " + line
+                lines.append(line)
+        lines.append(end)
+
+    for key, value in result.items():
+        if key in ("fields", "events", "events_text"):
+            continue
+        if isinstance(value, bool):
+            value = str(value).lower()
+        elif value is None:
+            value = ""
+        lines.append("{}={}".format(key, " ".join(str(value).splitlines())))
+    for key, values in result.get("fields", {}).items():
+        name = "EVENT_STATUS" if key == "status" else key.upper().replace(".", "_")
+        block(name, values)
+    if "events_text" in result:
+        block("EVENTS_TEXT", [result["events_text"]])
+    return "\n".join(lines)
