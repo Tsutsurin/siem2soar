@@ -28,7 +28,7 @@ python -m app.main --interactive
 
 ## Output
 
-`fields` contains deduplicated values for configured event fields; `events_text` formats each event as timestamp, object, source endpoint → destination endpoint, protocols, and NAD flow URL. `events` is optional and off by default.
+`fields` contains deduplicated values for configured event fields; `events_text` formats each event as a Russian multiline description with timestamp (MSK, requires timezone_offset 3), rule name, source endpoint, destination endpoint, and protocols. NAD flow URLs remain available separately in `nad.flow_url`. `events` is optional and off by default.
 
 UTC timestamps ending with `Z` are converted to the configured timezone offset (default UTC+3). STDOUT contains JSON by default, or multiline text in `--soar` mode; diagnostics go to STDERR. Exit code 0 indicates success; 1 indicates runtime failure, 2 indicates invalid command arguments.
 
