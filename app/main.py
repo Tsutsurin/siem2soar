@@ -10,7 +10,9 @@ from .client import SIEMClient
 from .config import load_config, load_token
 from .parser import ALLOWED_FIELDS, process_incident
 
-VERSION = "1.1.0"
+from .formatter import soar_text
+
+VERSION = "1.2.0"
 
 
 def parse_args():
@@ -24,11 +26,16 @@ def parse_args():
     parser.add_argument("--days", type=int, help="Event search window in days")
     parser.add_argument("-c", "--config", default="config.json", help="Configuration JSON path")
     parser.add_argument("--include-events", action="store_true", help="Include normalized events")
-    parser.add_argument("--compact", action="store_true", help="Print one-line JSON")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--compact", action="store_true", help="Print one-line JSON")
+    modes.add_argument("--soar", action="store_true", help="Print multiline SOAR text blocks")
     parser.add_argument("--interactive", action="store_true", help="Prompt for missing incident/token")
     parser.add_argument("--debug", action="store_true", help="Log API progress to STDERR")
     parser.add_argument("-v", "--version", action="version", version="SIEM2SOAR " + VERSION)
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.soar and args.include_events:
+        parser.error("--include-events is only supported in JSON mode")
+    return args
 
 
 def main():
@@ -71,12 +78,15 @@ def main():
             logger.warning("TLS certificate verification is disabled")
         client = SIEMClient(config["siem"], token, logger)
         result = process_incident(client, number, hours, days, config, logger)
-        print(json.dumps(result, ensure_ascii=False,
-                         indent=None if args.compact else config["output"]["indent"]))
+        if args.soar:
+            print(soar_text(result))
+        else:
+            print(json.dumps(result, ensure_ascii=False,
+                             indent=None if args.compact else config["output"]["indent"]))
         return 0
     except Exception as error:
-        print(json.dumps({"success": False, "incident": number, "error": str(error)},
-                         ensure_ascii=False))
+        failure = {"success": False, "incident": number, "error": str(error)}
+        print(soar_text(failure) if args.soar else json.dumps(failure, ensure_ascii=False))
         return 1
     finally:
         if client is not None:
