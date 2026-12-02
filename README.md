@@ -2,7 +2,7 @@
 
 Lightweight MaxPatrol SIEM → R-Vision SOAR incident enrichment CLI, compatible with Python 3.6.8.
 
-Given an incident number `INC-...`, resolves its UUID via SIEM API, retrieves associated events, extracts PT NAD flow links, deduplicates by UUID, and prints machine-readable JSON to STDOUT. No local result files.
+Given an incident number `INC-...`, resolves its UUID via SIEM API, retrieves associated events, extracts PT NAD flow links, deduplicates by UUID, and prints JSON or SOAR text to STDOUT. No local result files.
 
 ## Installation
 
@@ -20,6 +20,7 @@ python -m app.main --incident INC-7444405
 python -m app.main -i INC-7444405 --hours 720
 python -m app.main -i INC-7444405 --include-events --debug
 python -m app.main -i INC-7444405 --compact
+python -m app.main -i INC-7444405 --soar
 python -m app.main --interactive
 ```
 
@@ -29,7 +30,28 @@ python -m app.main --interactive
 
 `fields` contains deduplicated values for configured event fields; `events_text` formats each event as timestamp, object, source endpoint → destination endpoint, protocols, and NAD flow URL. `events` is optional and off by default.
 
-UTC timestamps ending with `Z` are converted to the configured timezone offset (default UTC+3). STDOUT contains JSON only; diagnostics go to STDERR. Exit code 0 indicates success; 1 indicates runtime failure, 2 indicates invalid command arguments.
+UTC timestamps ending with `Z` are converted to the configured timezone offset (default UTC+3). STDOUT contains JSON by default, or multiline text in `--soar` mode; diagnostics go to STDERR. Exit code 0 indicates success; 1 indicates runtime failure, 2 indicates invalid command arguments.
+
+## SOAR text mode
+
+Use `--soar` to emit scalar metadata as key=value lines and configured event fields as multiline blocks. The incident status is `status`; event statuses use EVENT_STATUS markers.
+
+```text
+success=true
+incident=INC-7444405
+[SRC_IP_BEGIN]
+192.0.2.1
+192.0.2.2
+[SRC_IP_END]
+```
+
+Extract a block using one capture group:
+
+```regex
+\[SRC_IP_BEGIN\]\r?\n([\s\S]*?)\r?\n?\[SRC_IP_END\]
+```
+
+Empty blocks contain adjacent begin/end marker lines. Other markers: DST_IP, SRC_PORT, DST_PORT, SRC_HOSTNAME, DST_HOSTNAME, PROTOCOL, PROTOCOL_LAYER7, EVENT_SRC_HOSTNAME, OBJECT_NAME, NAD_FLOW_URL, TIME, ACTION, EVENT_STATUS, EVENTS_TEXT. Output flags in config.json still control which blocks are present. Raw events are JSON-only; --soar cannot be combined with --compact or --include-events. Runtime errors in SOAR mode use success=false and error=... lines.
 
 ## API
 
