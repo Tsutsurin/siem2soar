@@ -28,23 +28,21 @@ def endpoint(hostname, ip, port):
 
 
 def event_text(event):
-    header = " | ".join(str(value) for value in (
-        event.get("time"), event.get("object.name")
-    ) if value is not None and value != "")
+    timestamp = event.get("time") or "Время неизвестно"
     source = endpoint(event.get("src.hostname"), event.get("src.ip"), event.get("src.port"))
     destination = endpoint(event.get("dst.hostname"), event.get("dst.ip"), event.get("dst.port"))
-    connection = "{} -> {}".format(source, destination)
     protocols = []
     for name in ("protocol", "protocol.layer7"):
         value = event.get(name)
-        if value and str(value).lower() not in [p.lower() for p in protocols]:
+        if value and str(value).upper() not in protocols:
             protocols.append(str(value).upper())
-    if protocols:
-        connection += " | " + " / ".join(protocols)
-    lines = [header, connection]
-    if event.get("nad.flow_url"):
-        lines.append(str(event["nad.flow_url"]))
-    return "\n".join(line for line in lines if line)
+    return "\n".join([
+        "{} МСК зафиксирована сработка правила:".format(timestamp),
+        str(event.get("object.name") or "Не указано"),
+        "Хост источник события: {}".format(source),
+        "Хост назначения: {}".format(destination),
+        "Протоколы: {}".format(" / ".join(protocols) or "Не указаны")
+    ])
 
 
 def events_text(events):
